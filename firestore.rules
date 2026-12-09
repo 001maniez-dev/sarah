@@ -1,0 +1,146 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === Global Hardened Primitives ===
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // === Validation Helpers ===
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (!data.keys().hasAny(['photoURL']) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUpgradesMap(u) {
+      return u is map
+        && u.keys().hasAll(['sword', 'armor', 'wisdom', 'crit'])
+        && u.keys().hasOnly(['sword', 'armor', 'wisdom', 'crit'])
+        && u.sword is int && u.sword >= 0 && u.sword <= 100
+        && u.armor is int && u.armor >= 0 && u.armor <= 100
+        && u.wisdom is int && u.wisdom >= 0 && u.wisdom <= 100
+        && u.crit is int && u.crit >= 0 && u.crit <= 100;
+    }
+
+    function isValidGameSave(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'level', 'xp', 'xpToNext', 'gold', 'currentHp',
+          'mana', 'maxMana', 'currentTierId', 'streak', 'bestStreak',
+          'totalSolved', 'totalCorrect', 'upgrades', 'tierProgress',
+          'soundEnabled', 'timedMode', 'inputMode', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'level', 'xp', 'xpToNext', 'gold', 'currentHp',
+          'mana', 'maxMana', 'currentTierId', 'streak', 'bestStreak',
+          'totalSolved', 'totalCorrect', 'upgrades', 'tierProgress',
+          'soundEnabled', 'timedMode', 'inputMode', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.level is int && data.level >= 1 && data.level <= 500
+        && data.xp is int && data.xp >= 0 && data.xp <= 100000000
+        && data.xpToNext is int && data.xpToNext >= 1 && data.xpToNext <= 100000000
+        && data.gold is int && data.gold >= 0 && data.gold <= 100000000
+        && data.currentHp is int && data.currentHp >= 0 && data.currentHp <= 100000
+        && data.mana is int && data.mana >= 0 && data.mana <= 100
+        && data.maxMana is int && data.maxMana >= 1 && data.maxMana <= 100
+        && data.currentTierId is string && data.currentTierId.size() >= 2 && data.currentTierId.size() <= 20
+        && data.currentTierId.matches('^[a-zA-Z0-9_]+$')
+        && data.streak is int && data.streak >= 0 && data.streak <= 100000
+        && data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 100000
+        && data.totalSolved is int && data.totalSolved >= 0 && data.totalSolved <= 10000000
+        && data.totalCorrect is int && data.totalCorrect >= 0 && data.totalCorrect <= 10000000
+        && isValidUpgradesMap(data.upgrades)
+        && data.tierProgress is map
+        && data.tierProgress.keys().size() >= 1 && data.tierProgress.keys().size() <= 15
+        && data.tierProgress.keys().hasOnly([
+          'sd_1', 'sd_2', 'sd_3', 'smp_4',
+          'sma_w1', 'sma_w2', 'sma_w3',
+          'sma_s1', 'sma_s2',
+          'smk_k1', 'smk_k2'
+        ])
+        && data.soundEnabled is bool
+        && data.timedMode is bool
+        && data.inputMode is string && data.inputMode in ['choices', 'typing']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // === Private User Profile (Owner-Only PII Isolation) ===
+    match /users/{userId}/private/{docId} {
+      allow get: if isValidId(userId) && isValidId(docId) && docId == 'profile' && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) && isValidId(docId) && docId == 'profile'
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) && isValidId(docId) && docId == 'profile'
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isValidId(docId) && docId == 'profile' && isOwner(userId);
+    }
+
+    // === Player Account Cloud Game Save ===
+    match /users/{userId}/gameSaves/{saveId} {
+      allow get: if isValidId(userId) && isValidId(saveId) && saveId == 'main' && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) && isValidId(saveId) && saveId == 'main'
+        && isOwner(userId)
+        && isValidGameSave(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) && isValidId(saveId) && saveId == 'main'
+        && isOwner(userId)
+        && isValidGameSave(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'level', 'xp', 'xpToNext', 'gold', 'currentHp',
+          'mana', 'maxMana', 'currentTierId', 'streak', 'bestStreak',
+          'totalSolved', 'totalCorrect', 'upgrades', 'tierProgress',
+          'soundEnabled', 'timedMode', 'inputMode', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) && isValidId(saveId) && saveId == 'main' && isOwner(userId);
+    }
+  }
+}

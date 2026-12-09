@@ -1,0 +1,6 @@
+{
+  "name": "Numeria: Aritmatika RPG",
+  "description": "Game grinding RPG bertahap dengan sistem belajar matematika dari aritmatika dasar hingga aljabar.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

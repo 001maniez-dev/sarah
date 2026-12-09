@@ -1,0 +1,173 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated player profile information isolated under the user's private subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name from Google Auth.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address from Google Auth.",
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional avatar URL from Google Auth.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["ownerId", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "GameSave": {
+      "title": "GameSave",
+      "description": "Persistent RPG character stats, equipment upgrades, and progressive Indonesian math curriculum mastery per user account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "level": {
+          "type": "integer",
+          "description": "Hero character level."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Current experience points toward the next level."
+        },
+        "xpToNext": {
+          "type": "integer",
+          "description": "XP threshold required to reach the next level."
+        },
+        "gold": {
+          "type": "integer",
+          "description": "Accumulated gold from defeating monsters."
+        },
+        "currentHp": {
+          "type": "integer",
+          "description": "Current hero hit points."
+        },
+        "mana": {
+          "type": "integer",
+          "description": "Current hero mana points."
+        },
+        "maxMana": {
+          "type": "integer",
+          "description": "Maximum hero mana capacity."
+        },
+        "currentTierId": {
+          "type": "string",
+          "description": "Active curriculum region identifier.",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_]+$"
+        },
+        "streak": {
+          "type": "integer",
+          "description": "Current consecutive correct answer streak."
+        },
+        "bestStreak": {
+          "type": "integer",
+          "description": "Highest consecutive correct answer streak achieved."
+        },
+        "totalSolved": {
+          "type": "integer",
+          "description": "Total math problems attempted."
+        },
+        "totalCorrect": {
+          "type": "integer",
+          "description": "Total math problems answered correctly."
+        },
+        "upgrades": {
+          "type": "object",
+          "description": "Equipment upgrade levels (sword, armor, wisdom, crit)."
+        },
+        "tierProgress": {
+          "type": "object",
+          "description": "Per-tier unlock state, kills, accuracy counters, and bestiary kill records."
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Whether synthesized Web Audio sound effects are enabled."
+        },
+        "timedMode": {
+          "type": "boolean",
+          "description": "Whether the 12-second combat timer is active."
+        },
+        "inputMode": {
+          "type": "string",
+          "enum": ["choices", "typing"],
+          "description": "Preferred math answer input mode.",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the save document was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the save document was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "level",
+        "xp",
+        "xpToNext",
+        "gold",
+        "currentHp",
+        "mana",
+        "maxMana",
+        "currentTierId",
+        "streak",
+        "bestStreak",
+        "totalSolved",
+        "totalCorrect",
+        "upgrades",
+        "tierProgress",
+        "soundEnabled",
+        "timedMode",
+        "inputMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only private profile document storing verified email and display name."
+    },
+    "/users/{userId}/gameSaves/{saveId}": {
+      "schema": { "$ref": "#/entities/GameSave" },
+      "description": "Owner-only cloud save state for RPG progression and math curriculum mastery."
+    }
+  }
+}
